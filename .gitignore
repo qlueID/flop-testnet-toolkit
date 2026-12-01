@@ -1,0 +1,13 @@
+# Never commit wallets, secrets, or local state.
+*.json
+!package.json
+!package-lock.json
+.env
+.env.*
+node_modules/
+*.keystore
+*.pem
+*.key
+wallets/
+.flop/
+.flop-chat/
