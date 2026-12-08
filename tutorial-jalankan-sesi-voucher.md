@@ -175,3 +175,13 @@ Kalau tidak mau tanda tangan dari script, cara manualnya: `polkadot.js.org/apps`
 - Sesi yang gagal tetap membebankan fee kecil (force-open + timeout/expire). Itu biaya normal.
 - Testnet bisa di-reset; saldo dan riwayat testnet tidak permanen.
 - Jangan pernah jalankan perintah `flop chat` / `flop launch pi` untuk voucher — jalur itu butuh profil HTLC yang tidak disediakan CLI secara default dan inference-nya ditolak on-chain.
+
+
+---
+
+### Referensi Tambahan Public Indexer & Solusi Wallet Baru `1.0 FLOP` (`GPUPark`)
+
+Jika Anda memakai wallet baru yang hanya memiliki **`1.0 FLOP` pertama** (atau membutuhkan daftar miner publik multi-model `Qwen3-14B / 8B / 4B` dengan `maxTurns=1024`), Anda dapat menunjuk `FLOP_INDEXER_URL=https://gpupark.xyz`:
+
+- **Pilih otomatis GPU paling kosong (`<0.80 FLOP` promo floor di jam normal)**: `curl -fsSL "https://gpupark.xyz/pick?flop=0.80"`
+- **Daftar JSON & Cek Voucher On-Chain**: `https://gpupark.xyz/miners.json` · `https://gpupark.xyz/api/lookup?address=<SS58>`
