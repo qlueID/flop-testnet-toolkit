@@ -50,7 +50,7 @@ MODEL="${FLOP_MODEL:-qwen/qwen3-14b}"
 PROMPT="${FLOP_PROMPT:-Jelaskan dalam dua kalimat: apa itu fotosintesis?}"
 MAX_FLOP="${FLOP_MAX_FLOP:-3.5}"
 FEE_MAX="${FLOP_FEE_MAX:-1}"
-PICKER_URL="https://live.138-201-203-184.sslip.io/pick?model=${MODEL}&flop=${MAX_FLOP}"
+PICKER_URL="${FLOP_PICKER_URL:-https://live.138-201-203-184.sslip.io/pick?model=${MODEL}&flop=${MAX_FLOP}}"
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 
