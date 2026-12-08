@@ -15,7 +15,7 @@ Toolkit komunitas untuk menjalankan inference di **FLOP Network testnet**, menge
 ## Prasyarat
 
 - Node.js **v22+**
-- FLOP CLI resmi: `npm install -g @flop-labs/cli` (versi yang kami pakai: `0.10.5`)
+- FLOP CLI resmi: `npm install -g @flop-labs/cli` (versi yang kami pakai: `0.11.1`; `0.11.0` rusak di chain spec terbaru)
 - Wallet FLOP testnet (Polkadot.js / SubWallet) — keystore JSON terenkripsi (`.json` hasil export Polkadot.js), **disimpan lokal saja**
 - Saldo FLOP testnet dari faucet
 
@@ -30,6 +30,17 @@ npm install
 Script di `scripts/` memakai `@polkadot/api` dari `node_modules` repo ini (di-install lewat `npm install` di atas). CLI resmi tetap dibutuhkan untuk `flop session run` dan `flop faucet request`.
 
 ## Menjalankan session (cara utama)
+
+Cara termudah: script `scripts/run-session.sh` — cek saldo, tanya miner picker, **berhenti sendiri kalau fee buka channel di atas 1 FLOP**, jalankan satu sesi, lalu verifikasi voucher on-chain. Panduan langkah demi langkah: `tutorial-jalankan-sesi-voucher.md`.
+
+```bash
+export FLOP_AGENT="<alamat-SS58-kamu>"
+export FLOP_KEYSTORE="$HOME/.flop/keystore.json"
+export FLOP_PW='password-keystore-kamu'
+./scripts/run-session.sh
+```
+
+Satu kali jalan = satu sesi. Untuk sesi berikutnya, jalankan lagi.
 
 Perintah inti — direct session ke miner tertentu:
 
@@ -89,7 +100,7 @@ Escrow **tidak hilang** kalau session gagal. Tergantung status channel:
 | Status channel | Artinya | Cara menarik |
 |---|---|---|
 | `pendingAck` | Miner tidak pernah ack (force-open kedaluwarsa) | `computeChannel.expire_force_open(channelId)` — batas ack 600 blok setelah `openedAt` |
-| `Open` | Miner sudah ack, tapi session tidak settle | `computeChannel.timeout(channelId)` — setelah `openedAt + maxDuration` (default 1200 blok) |
+| `Open` | Miner sudah ack, tapi session tidak settle | `computeChannel.timeout(channelId)` — setelah `openedAt + maxDuration` (sla.maxDuration = 3600 blok) |
 
 Jangan jalankan `session run` ulang untuk memulihkan escrow — itu membuka channel **baru** yang butuh escrow baru.
 
@@ -128,6 +139,7 @@ FLOP_FAUCET_NONCE=<NONCE> FLOP_PW=... ./scripts/flop-faucet-retry-loop.sh
 
 ## Kegagalan yang sudah kami temui (supaya tidak kaget)
 
+- **Fee buka channel melonjak** — pernah belasan FLOP seharian penuh; buka channel saat fee tinggi menghanguskan fee dan sesi tidak dilayani. Cek picker dulu (`network_open_fee_flop_now` di `https://live.138-201-203-184.sslip.io/pick?model=qwen/qwen3-14b&flop=3.5`) dan jangan buka channel kalau fee di atas 1 FLOP. `run-session.sh` sudah punya gerbang ini.
 - **RPC unreachable / timeout 10 detik** — RPC testnet sering lambat. CLI gagal konek padahal chain hidup. Solusi: `--rpc-timeout 60000`.
 - **Miner tidak ack (`ACK_TIMEOUT`)** — channel stuck `pendingAck`. Pulihkan dengan `expire_force_open` setelah batas ack (600 blok).
 - **Miner 402 `min_escrow`** — escrow di bawah minimum miner (3,5 FLOP untuk m16/pikachumania). Pakai `--max-flop 3.5`.
