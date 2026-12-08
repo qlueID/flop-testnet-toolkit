@@ -49,14 +49,15 @@ node scripts/flop-voucher.mjs <alamat-SS58-kamu>
 
 Catat angka vouchernya — ini pembanding setelah sesi.
 
-**3. Jalankan satu sesi:**
+**3. Jalankan satu sesi — satu file saja:**
 
 ```
-chmod +x scripts/run-session.sh
-./scripts/run-session.sh
+curl -O https://raw.githubusercontent.com/qlueID/flop-testnet-toolkit/main/flop-session.sh
+chmod +x flop-session.sh
+./flop-session.sh
 ```
 
-Script ini yang mengurus semuanya:
+Script `flop-session.sh` ini yang mengurus semuanya (tidak perlu clone repo — cukup file ini saja):
 
 - Cek saldo bebas — harus **>= max-flop + 2,1 FLOP**. 2 FLOP selalu disisakan di wallet, jangan dihabiskan.
 - Tanya **miner picker** (`live.138-201-203-184.sslip.io/pick`) untuk cari miner yang siap dan fee buka channel saat ini.

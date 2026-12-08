@@ -29,18 +29,20 @@ npm install
 
 Script di `scripts/` memakai `@polkadot/api` dari `node_modules` repo ini (di-install lewat `npm install` di atas). CLI resmi tetap dibutuhkan untuk `flop session run` dan `flop faucet request`.
 
-## Menjalankan session (cara utama)
+## Menjalankan session (cara utama) — SATU FILE
 
-Cara termudah: script `scripts/run-session.sh` — cek saldo, tanya miner picker, **berhenti sendiri kalau fee buka channel di atas 1 FLOP**, jalankan satu sesi, lalu verifikasi voucher on-chain. Panduan langkah demi langkah: `tutorial-jalankan-sesi-voucher.md`.
+Satu file, satu link: [`flop-session.sh`](https://github.com/qlueID/flop-testnet-toolkit/blob/main/flop-session.sh) — download lalu jalankan, tidak perlu clone repo ini. Script ini cek saldo, tanya miner picker, **berhenti sendiri kalau fee buka channel di atas 1 FLOP**, jalankan satu sesi, lalu verifikasi voucher on-chain. Panduan langkah demi langkah: `tutorial-jalankan-sesi-voucher.md`.
 
 ```bash
+curl -O https://raw.githubusercontent.com/qlueID/flop-testnet-toolkit/main/flop-session.sh
+chmod +x flop-session.sh
 export FLOP_AGENT="<alamat-SS58-kamu>"
 export FLOP_KEYSTORE="$HOME/.flop/keystore.json"
 export FLOP_PW='password-keystore-kamu'
-./scripts/run-session.sh
+./flop-session.sh
 ```
 
-Satu kali jalan = satu sesi. Untuk sesi berikutnya, jalankan lagi.
+Satu kali jalan = satu sesi. Untuk sesi berikutnya, jalankan lagi. (Alternatif bagi yang sudah clone repo: `scripts/run-session.sh` — cara kerja sama, tapi butuh file repo lainnya.)
 
 Perintah inti — direct session ke miner tertentu:
 

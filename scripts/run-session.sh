@@ -79,7 +79,8 @@ if [ -n "${FLOP_MINER:-}" ] && [ -n "${FLOP_ENDPOINT:-}" ]; then
 else
   echo "== Tanya picker: $PICKER_URL =="
   PICK="$(curl -s --max-time 20 "$PICKER_URL")" || die "picker tidak bisa dihubungi."
-  echo "$PICK" | grep -qi "busy" && die "picker sibuk — jaringan/miner padat. Coba lagi beberapa menit lagi, jangan paksakan sesi."
+  PICK_ERR="$(echo "$PICK" | jq -r '.error // empty')"
+  [ -n "$PICK_ERR" ] && die "picker error ($PICK_ERR) — jaringan/miner padat. Coba lagi beberapa menit lagi, jangan paksakan sesi."
   FEE_NOW="$(echo "$PICK" | jq -r '.network_open_fee_flop_now // empty')"
   [ -n "$FEE_NOW" ] || die "picker tidak mengembalikan fee. Respons: $PICK"
   echo "Fee buka channel saat ini: $FEE_NOW FLOP (batas: $FEE_MAX)"
