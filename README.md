@@ -6,11 +6,11 @@ Toolkit komunitas untuk menjalankan inference di **FLOP Network testnet**, menge
 
 ## Cara kerja voucher (ringkas)
 
-1. Klaim FLOP dari faucet testnet (`faucet.flop.network`) — maksimal **10 FLOP / 24 jam** per wallet.
+1. Klaim FLOP dari faucet testnet (`faucet.flop.network`). Refill sekarang **2x spend inference yang settle sejak klaim terakhir** — minimum refill **10 FLOP**, minimum spend **0,425 FLOP**, cap **1.000 FLOP per akun per rolling 24 jam**, dan refill yang memenuhi syarat **tanpa cooldown alamat** (tidak perlu tunggu 24 jam). Contoh: settle 9,5 FLOP → refill 19 FLOP; settle 14 FLOP → refill 28 FLOP. Aturan live: https://faucet.flop.network/limits
 2. Kirim inference ke GPU miner lewat direct session. Setiap inference yang **settle dan dibayar** menghasilkan voucher.
 3. Voucher dihitung **~1 per FLOP yang dibelanjakan** (belanja 3,5 FLOP → 3,5 voucher). Airdrop agent dihitung pro-rata dari total voucher.
 4. Aturan "3 spent unlocks 1": 3 FLOP yang dibelanjakan membuka 1 token saat TGE. FLOP yang tidak dibelanjakan tetap terkunci selamanya.
-5. Klaim refill faucet berikutnya mensyaratkan FLOP sebelumnya sudah dibelanjakan (`rolloverRequiresSpend`).
+5. Klaim refill berikutnya mensyaratkan spend yang settle minimal 0,425 FLOP sejak grant terakhir. Makin besar spend yang settle, makin besar refill berikutnya (2x).
 
 ## Prasyarat
 
@@ -77,7 +77,7 @@ Catatan penting:
 
 ### Berapa kali per hari?
 
-Faucet memberi 10 FLOP/hari dan satu session butuh 3,5 FLOP. Jadi **2–3 session per hari** adalah ritme yang berkelanjutan (2 session = 7 FLOP, sisa 3 FLOP; 3 session = 10,5 FLOP, memakai jatah penuh + sedikit tabungan). Yang menentukan voucher adalah **total FLOP yang dibelanjakan**, bukan jumlah session.
+Refill faucet sekarang mengikuti spend: refill = **2x spend yang settle sejak klaim terakhir** (minimum 10 FLOP, cap 1.000 FLOP/24 jam, tanpa cooldown alamat bila memenuhi syarat). Jadi ritmenya bukan lagi jatah tetap per hari — selesaikan beberapa sesi yang settle, lalu klaim refill sebesar 2x total spend-nya untuk sesi berikutnya. Contoh: settle 9,5 FLOP → klaim 19 FLOP; settle 14 FLOP → klaim 28 FLOP. Yang menentukan voucher tetap **total FLOP yang dibelanjakan**, bukan jumlah session. Sesi yang hang tidak dihitung sebagai spend.
 
 ## Mengecek saldo & voucher
 
@@ -125,18 +125,28 @@ Kalau tidak mau tanda tangan dari script, cara manualnya: `polkadot.js.org/apps`
 
 ## Klaim faucet refill
 
+Aturan refill terbaru:
+
+- Refill = **2x spend inference yang settle sejak grant terakhir**.
+- Minimum refill **10 FLOP**; minimum spend yang settle **0,425 FLOP** sejak grant terakhir.
+- Cap **1.000 FLOP per akun per rolling 24 jam**.
+- Refill yang memenuhi syarat **tanpa cooldown alamat** — tidak perlu tunggu 24 jam, yang dihitung spend-nya, bukan waktunya.
+- Contoh: settle 9,5 FLOP → refill 19 FLOP. Settle 14 FLOP → refill 28 FLOP. Sesi hang tidak dihitung.
+- Aturan live: https://faucet.flop.network/limits
+
 ```bash
 flop --network testnet --keystore ~/.flop/keystore.json --password-env FLOP_PW \
   faucet request <ALAMAT_SS58> --nonce <NONCE>
 ```
 
-- Pakai **nonce yang sama** kalau klaim sebelumnya gagal — jangan tanda tangan klaim baru.
-- Faucet sering balas HTTP 503 (`Faucet busy`) karena rate-limit yang disengaja. Coba lagi berkala.
-- Script `scripts/flop-faucet-retry-loop.sh` mengulang klaim tiap 5 menit sampai refill masuk (maks. 24 percobaan / 2 jam):
+- **Nonce naik 1 tiap percobaan gagal** (sesuai instruksi faucet). Nonce awal harus lebih besar dari nonce percobaan sebelumnya, misalnya epoch milidetik + 10000. Satu loop saja dalam satu waktu supaya nonce selalu naik.
+- HTTP 503 `Claim capacity full` artinya antrean klaim penuh untuk semua orang, bukan cooldown. HTTP 429 bisa berarti cooldown/rate limit — baca `nextEligibleAt` bila ditampilkan. Coba lagi berkala.
+- Script `scripts/flop-faucet-retry-loop.sh` mengulang klaim tiap 60 detik (maks. 1000 percobaan), nonce naik 1 tiap percobaan, dan berhenti sendiri kalau saldo naik minimal 9 FLOP dari saldo awal (refill minimum 10 FLOP):
 
 ```bash
+export FLOP_PW='password-keystore-kamu'
 FLOP_AGENT=<ALAMAT_SS58> FLOP_KEYSTORE=~/.flop/keystore.json \
-FLOP_FAUCET_NONCE=<NONCE> FLOP_PW=... ./scripts/flop-faucet-retry-loop.sh
+  ./scripts/flop-faucet-retry-loop.sh
 ```
 
 ## Kegagalan yang sudah kami temui (supaya tidak kaget)

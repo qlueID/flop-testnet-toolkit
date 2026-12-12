@@ -1,13 +1,26 @@
-# Tutorial: Cara Klaim Faucet FLOP Testnet 10 FLOP
+# Tutorial: Cara Klaim Faucet FLOP Testnet (Refill 2x Spend)
 
-Tutorial ini menjelaskan cara klaim faucet FLOP Testnet (10 FLOP per 24 jam) lewat Terminal, dengan script loop retry otomatis. Metode ini berhasil mendapatkan refill 10 FLOP setelah 95x percobaan — berhasil di percobaan ke-88.
+Tutorial ini menjelaskan cara klaim faucet FLOP Testnet lewat Terminal, dengan script loop retry otomatis.
 
-## Kenapa susah dapatnya?
+## Aturan refill terbaru
 
-Faucet FLOP membatasi klaim per IP. Kalau klaim dari IP yang dipakai banyak orang (VPS / server bersama), yang didapat cuma:
+- Refill = **2x spend inference yang settle sejak grant terakhir**.
+- Minimum refill **10 FLOP**.
+- Minimum spend yang settle **0,425 FLOP** sejak grant terakhir.
+- Cap **1.000 FLOP per akun per rolling 24 jam**.
+- Refill yang memenuhi syarat **tanpa cooldown alamat** — tidak perlu tunggu 24 jam. Yang dihitung spend-nya, bukan waktunya.
+- Contoh: settle 9,5 FLOP → refill 19 FLOP. Settle 14 FLOP → refill 28 FLOP.
+- Sesi yang hang tidak dihitung sebagai spend. Hanya sesi yang settle dan dibayar.
+- Aturan live bisa dicek di https://faucet.flop.network/limits
 
-- **429** — IP kena cooldown 24 jam ("IP funded recently")
-- **503** — antrean klaim penuh ("claim queue is full")
+Artinya, urutannya sekarang: klaim → belanjakan ke inference yang settle → klaim lagi sebesar 2x spend tersebut → ulangi.
+
+## Kenapa klaimnya sering gagal?
+
+Faucet FLOP membatasi klaim per IP dan antreannya terbatas. Kalau klaim dari IP yang dipakai banyak orang (VPS / server bersama), yang didapat cuma:
+
+- **429** — kena cooldown / rate limit. Baca `nextEligibleAt` bila ditampilkan.
+- **503** — antrean klaim penuh (`Claim capacity full`). Ini antrean penuh untuk semua orang, bukan cooldown alamatmu.
 
 Kuncinya: **klaim dari IP sendiri** — laptop + wifi rumah/kafe. Jangan pakai VPN.
 
@@ -18,7 +31,8 @@ Kuncinya: **klaim dari IP sendiri** — laptop + wifi rumah/kafe. Jangan pakai V
    ```
    npm install -g @flop-labs/cli
    ```
-3. Script loop retry otomatis (di bawah).
+3. Script loop retry otomatis (di bawah), atau `scripts/flop-faucet-retry-loop.sh` dari repo ini.
+4. Spend yang settle minimal 0,425 FLOP sejak grant terakhir, supaya refill bisa diklaim.
 
 ## Langkah-langkah
 
@@ -30,7 +44,21 @@ ADDR="<alamat-SS58-kamu>"
 KEYSTORE="$HOME/Downloads/<file-keystore-kamu>.json"
 MAX_ATTEMPTS=${FLOP_RETRY_MAX:-1000}
 INTERVAL=${FLOP_RETRY_INTERVAL:-60}
-NONCE=${FLOP_NONCE:?isi nonce awal}
+NONCE=${FLOP_NONCE:-$(( $(date +%s) * 1000 + 10000 ))}
+
+read_balance() {
+  flop --network testnet --rpc-timeout 60000 balance --json "$ADDR" 2>/dev/null \
+    | node -e "let s=''; process.stdin.on('data', d => s += d).on('end', () => { try { console.log(JSON.parse(s).free / 1e18); } catch (e) { process.exit(1); } });" 2>/dev/null
+}
+
+START_BAL="$(read_balance)"
+echo "Saldo awal: ${START_BAL:-tidak terbaca} FLOP"
+if [ -n "$START_BAL" ]; then
+  STOP_AT="$(awk -v b="$START_BAL" 'BEGIN{print b+9}')"
+  echo "Auto-stop aktif: loop berhenti sendiri kalau saldo >= $STOP_AT FLOP (awal + 9; refill minimum 10)."
+else
+  echo "PERINGATAN: saldo awal tidak terbaca — auto-stop nonaktif, berhenti manual dengan Ctrl+C."
+fi
 
 for i in $(seq 1 $MAX_ATTEMPTS); do
   echo "=== PERCOBAAN $i/$MAX_ATTEMPTS ($(date '+%H:%M:%S')) nonce=$NONCE ==="
@@ -39,7 +67,13 @@ for i in $(seq 1 $MAX_ATTEMPTS); do
   if ! echo "$OUT" | grep -qi "failed\|error"; then
     echo ">>> KEMUNGKINAN BERHASIL — cek saldo:"
     flop --network testnet balance "$ADDR" 2>/dev/null | tail -3
-    echo ">>> Kalau saldo naik ~10 FLOP, tekan Ctrl+C untuk berhenti."
+  fi
+  if [ -n "$START_BAL" ]; then
+    NOW_BAL="$(read_balance)"
+    if [ -n "$NOW_BAL" ] && awk -v n="$NOW_BAL" -v s="$STOP_AT" 'BEGIN{exit !(n>=s)}'; then
+      echo ">>> REFILL MASUK. Saldo $START_BAL -> $NOW_BAL FLOP. Loop berhenti."
+      exit 0
+    fi
   fi
   NONCE=$((NONCE + 1))
   if [ "$i" -lt "$MAX_ATTEMPTS" ]; then
@@ -61,39 +95,44 @@ chmod +x flop-faucet-loop-laptop.sh
 export FLOP_PW='password-keystore-kamu'
 ```
 
-**4. Hitung nonce awal** (harus lebih besar dari nonce percobaan sebelumnya; di Mac, `date +%s%3N` tidak jalan, jadi pakai ini):
+**4. Jalankan loop** (1 percobaan per menit, maks 1000 percobaan). Nonce awal dihitung otomatis dari waktu saat ini (epoch milidetik + 10000), lalu naik 1 tiap percobaan gagal:
 
 ```
-NONCE=$(( $(date +%s) * 1000 + 10000 ))
+FLOP_RETRY_INTERVAL=60 FLOP_RETRY_MAX=1000 ./flop-faucet-loop-laptop.sh
 ```
 
-**5. Jalankan loop** (1 percobaan per menit, maks 1000 percobaan):
+Satu perintah gabungan (tempel di Terminal, ganti passwordnya, baru Enter):
 
 ```
-FLOP_NONCE=$NONCE FLOP_RETRY_INTERVAL=60 FLOP_RETRY_MAX=1000 ./flop-faucet-loop-laptop.sh
+cd ~/Downloads && chmod +x flop-faucet-loop-laptop.sh && export FLOP_PW='GANTI_PASSWORD_DI_SINI' && NONCE=$(( $(date +%s) * 1000 + 10000 )) && FLOP_NONCE=$NONCE FLOP_RETRY_INTERVAL=60 FLOP_RETRY_MAX=1000 ./flop-faucet-loop-laptop.sh
 ```
 
-**6. Biarkan Terminal terbuka dan laptop tetap nyala** — colok charger, dan kalau mau jalankan juga `caffeinate -i` supaya laptop tidak tidur. Jangan tutup Terminal.
+**5. Biarkan Terminal terbuka dan laptop tetap nyala** — colok charger, dan kalau mau jalankan juga `caffeinate -i` supaya laptop tidak tidur. Jangan tutup Terminal.
 
-**7. Tunggu sampai muncul `KEMUNGKINAN BERHASIL`.** Itu tandanya satu percobaan tidak gagal — langsung cek saldo:
-
-```
-flop --network testnet balance <alamat-SS58-kamu>
-```
+**6. Tunggu sampai refill masuk.** Script berhenti sendiri kalau saldo naik minimal 9 FLOP dari saldo awal (refill minimum 10 FLOP). Kalau saldo sudah naik tapi loop belum berhenti, tekan **Ctrl+C**.
 
 ## Tanda berhasil
 
-- Output percobaan: `status 200`, `amount 10`, `transfer included`
-- Saldo naik ~10 FLOP
-- Kalau saldo sudah naik, tekan **Ctrl+C** untuk berhenti. Satu loop saja yang jalan dalam satu waktu (nonce harus selalu naik).
+- Saldo naik sebesar refill-nya: minimum 10 FLOP, atau 2x spend yang settle sejak grant terakhir. Contoh settle 9,5 FLOP → saldo naik 19 FLOP.
+- Cek saldo manual:
+  ```
+  flop --network testnet balance <alamat-SS58-kamu>
+  ```
+- Satu loop saja yang jalan dalam satu waktu (nonce harus selalu naik).
 
 ## Setelah dapat refill: jangan cuma disimpan
 
-FLOP testnet **cuma jadi voucher kalau dibelanjakan ke inference** dari miner independen (sesi 3,5 FLOP per sesi). Disimpan saja = 0 voucher, 0 reward. Faucet-nya sendiri bilang begitu di output klaim.
+FLOP testnet **cuma jadi voucher kalau dibelanjakan ke inference** dari miner independen. Disimpan saja = 0 voucher, 0 reward. Faucet-nya sendiri bilang begitu di output klaim.
 
 ## Klaim berikutnya
 
-Batas faucet: **10 FLOP per 24 jam** (rolling). Klaim berikutnya baru bisa ~24 jam setelah hibah masuk. Misalnya hibah masuk hari ini, klaim berikutnya baru bisa besok di jam yang sama.
+Tidak perlu tunggu 24 jam. Klaim berikutnya bisa dilakukan begitu ada spend yang settle minimal 0,425 FLOP sejak grant terakhir, dan refill-nya 2x spend tersebut (minimum 10 FLOP, cap 1.000 FLOP per rolling 24 jam).
+
+Contoh ritme:
+1. Klaim refill.
+2. Jalankan beberapa sesi inference sampai settle, misalnya total 9,5 FLOP.
+3. Klaim lagi → refill 19 FLOP.
+4. Belanjakan lagi, klaim lagi sebesar 2x spend berikutnya.
 
 ## Catatan penting
 
@@ -106,18 +145,18 @@ Batas faucet: **10 FLOP per 24 jam** (rolling). Klaim berikutnya baru bisa ~24 j
 
 ## Versi thread X
 
-**1/** Tutorial klaim Faucet FLOP Testnet 10 FLOP lewat Terminal — step by step 🧵
+**1/** Update aturan faucet FLOP Testnet — refill sekarang 2x spend yang settle 🧵
 
-**2/** Kenapa susah dapatnya? Faucet FLOP membatasi klaim per IP. Klaim dari IP shared/VPS = 429 (cooldown 24 jam) atau 503 (antrean penuh). Kuncinya: klaim dari IP sendiri — laptop + wifi rumah.
+**2/** Dulu tetap 10 FLOP/24 jam. Sekarang refill = 2x spend inference yang settle sejak klaim terakhir. Min. refill 10, min. spend 0,425, cap 1.000/24 jam, tanpa cooldown alamat bila memenuhi syarat.
 
-**3/** Siapkan dulu: ① Wallet FLOP Testnet (buat di Polkadot.js, simpan file keystore JSON-nya, seed phrase jangan dibagikan) ② FLOP CLI: npm install -g @flop-labs/cli
+**3/** Contoh: settle 9,5 FLOP → refill 19 FLOP. Settle 14 FLOP → refill 28 FLOP. Sesi hang tidak dihitung, hanya yang settle.
 
-**4/** Lalu jalankan loop retry otomatis — 1x per menit, nonce naik 1 tiap percobaan gagal (sesuai instruksi faucet). Export dulu password keystore-nya, hitung nonce awal, lalu jalankan script loop-nya.
+**4/** Kenapa klaim sering gagal? Faucet membatasi per IP dan antreannya terbatas. Klaim dari IP shared/VPS = 429/503. Kuncinya: klaim dari IP sendiri — laptop + wifi rumah.
 
-**5/** Biarkan Terminal terbuka, laptop tetap nyala (colok charger, bisa pakai caffeinate -i). Tunggu sampai muncul "KEMUNGKINAN BERHASIL".
+**5/** Siapkan: ① Wallet FLOP Testnet (Polkadot.js, simpan keystore JSON, seed phrase jangan dibagikan) ② FLOP CLI: npm install -g @flop-labs/cli ③ Script loop retry di tutorial ini.
 
-**6/** Tanda berhasil: status 200, amount 10, transfer included. Cek saldo: flop --network testnet balance <alamat>. Kalau naik ~10 FLOP, tekan Ctrl+C.
+**6/** Jalankan loop-nya 1x per menit, nonce naik 1 tiap percobaan gagal. Biarkan Terminal terbuka, laptop tetap nyala. Script berhenti sendiri kalau saldo naik minimal 9 FLOP (refill min. 10).
 
-**7/** Setelah dapat, JANGAN cuma disimpan. FLOP testnet cuma jadi voucher kalau dibelanjakan ke inference miner (sesi 3,5 FLOP). Disimpan doang = 0 voucher.
+**7/** Setelah refill masuk, JANGAN cuma disimpan. FLOP testnet cuma jadi voucher kalau dibelanjakan ke inference miner. Disimpan doang = 0 voucher.
 
-**8/** Klaim berikutnya baru bisa 24 jam setelah hibah masuk. Ini testnet ya — FLOP-nya tidak ada nilai uang. Semoga berhasil!
+**8/** Klaim berikutnya tidak perlu tunggu 24 jam — cukup ada spend settle min. 0,425 FLOP sejak grant terakhir, refill-nya 2x spend itu. Ini testnet ya — FLOP-nya tidak ada nilai uang. Semoga berhasil!

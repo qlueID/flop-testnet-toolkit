@@ -10,12 +10,12 @@ Tutorial ini menjelaskan cara menjalankan sesi inference berbayar di FLOP Networ
 - Disimpan saja = 0 voucher. Faucet-nya sendiri bilang begitu di output klaim.
 - Setiap inference yang **settle dan dibayar** menghasilkan voucher **~1 per FLOP yang dibelanjakan** (belanja 3,5 FLOP → 3,5 voucher).
 - Aturan "3 spent unlocks 1": 3 FLOP yang dibelanjakan membuka 1 token saat TGE. FLOP yang tidak dibelanjakan tetap terkunci.
-- Klaim refill faucet berikutnya mensyaratkan FLOP sebelumnya sudah dibelanjakan.
+- Klaim refill faucet berikutnya mensyaratkan spend yang settle minimal 0,425 FLOP sejak grant terakhir, dan refill-nya 2x spend tersebut (minimum 10 FLOP).
 
 ## Yang dibutuhkan
 
 1. Wallet FLOP Testnet — buat di ekstensi Polkadot.js. Simpan file keystore JSON-nya. Seed phrase **jangan pernah dibagikan ke siapa pun**.
-2. Saldo FLOP testnet dari faucet (10 FLOP per 24 jam — lihat `tutorial-klaim-faucet-flop.md`).
+2. Saldo FLOP testnet dari faucet (refill = 2x spend yang settle sejak klaim terakhir, minimum 10 FLOP — lihat `tutorial-klaim-faucet-flop.md`).
 3. Node.js **v22+** dan FLOP CLI resmi:
    ```
    npm install -g @flop-labs/cli
@@ -74,7 +74,7 @@ Script `flop-session.sh` ini yang mengurus semuanya (tidak perlu clone repo — 
 
 ## Berapa kali per hari?
 
-Faucet memberi 10 FLOP/hari dan satu sesi butuh 3,5 FLOP. Jadi **2–3 sesi per hari** adalah ritme yang berkelanjutan (2 sesi = 7 FLOP, sisa 3 FLOP). Yang menentukan voucher adalah **total FLOP yang dibelanjakan**, bukan jumlah sesi.
+Refill faucet mengikuti spend: refill = **2x spend yang settle sejak klaim terakhir** (minimum 10 FLOP, minimum spend 0,425 FLOP, cap 1.000 FLOP/24 jam, tanpa cooldown alamat bila memenuhi syarat). Jadi selesaikan beberapa sesi yang settle, lalu klaim refill 2x total spend-nya. Contoh: settle 9,5 FLOP → refill 19 FLOP. Yang menentukan voucher adalah **total FLOP yang dibelanjakan**, bukan jumlah sesi. Sesi hang tidak dihitung.
 
 ## Cara manual (tanpa script)
 
